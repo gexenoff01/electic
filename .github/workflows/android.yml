@@ -25,15 +25,31 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configure Android SDK
+      - name: Find Android SDK
         run: |
-          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          echo "$ANDROID_SDK_ROOT/platform-tools" >> $GITHUB_PATH
+          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> $GITHUB_ENV
+          echo "/usr/local/lib/android/sdk/platform-tools" >> $GITHUB_PATH
 
-      - name: Install SDK packages
+          SDKMANAGER=$(find /usr/local/lib/android/sdk/cmdline-tools -type f -name sdkmanager | sort -V | tail -1)
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERROR: sdkmanager not found"
+            exit 1
+          fi
+
+          echo "SDKMANAGER=$SDKMANAGER" >> $GITHUB_ENV
+          echo "$(dirname "$SDKMANAGER")" >> $GITHUB_PATH
+
+          echo "Found: $SDKMANAGER"
+
+      - name: Install Android SDK packages
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          yes | "$SDKMANAGER" --licenses || true
+
+          "$SDKMANAGER" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -42,13 +58,23 @@ jobs:
 
       - name: Check project
         run: |
+          set -e
+
           test -f settings.gradle || test -f settings.gradle.kts
           test -f build.gradle || test -f build.gradle.kts
           test -f app/build.gradle || test -f app/build.gradle.kts
           test -f app/src/main/AndroidManifest.xml
 
+          echo "Project structure OK"
+
       - name: Build APK
-        run: gradle --no-daemon clean assembleDebug
+        run: |
+          gradle --no-daemon clean assembleDebug
+
+      - name: Verify APK
+        run: |
+          find app/build/outputs/apk -name "*.apk" -ls
+          test -n "$(find app/build/outputs/apk -name '*.apk')"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
