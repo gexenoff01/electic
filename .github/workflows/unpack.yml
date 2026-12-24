@@ -10,39 +10,36 @@ permissions:
 jobs:
   unpack:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Unpack project
+      - name: Extract ZIP
         run: |
           set -e
 
           ZIP="HomeElectrician-AI-1.4.0.zip"
+          mkdir unpacked
 
-          if [ ! -f "$ZIP" ]; then
-            echo "ZIP archive not found!"
-            exit 1
-          fi
-
-          mkdir -p unpacked
           unzip -q "$ZIP" -d unpacked
 
-          SRC=$(dirname "$(find unpacked -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)")
+          COUNT=$(find unpacked -mindepth 1 -maxdepth 1 | wc -l)
 
-          if [ -z "$SRC" ] || [ "$SRC" = "unpacked" ]; then
-            echo "Android project root not found"
-            exit 1
+          if [ "$COUNT" -eq 1 ] && [ -d "$(find unpacked -mindepth 1 -maxdepth 1 -type d | head -1)" ]; then
+            DIR=$(find unpacked -mindepth 1 -maxdepth 1 -type d | head -1)
+            cp -a "$DIR"/. .
+          else
+            cp -a unpacked/. .
           fi
 
-          cp -a "$SRC"/. .
+          echo "=== EXTRACTED FILES ==="
+          find . -maxdepth 5 -type f | head -150
+
           rm -rf unpacked "$ZIP"
 
-      - name: Commit extracted project
+      - name: Commit
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
           git add -A
-          git commit -m "Extract Home Electrician AI 1.4.0" || true
+          git commit -m "Extract Home Electrician AI"
           git push
