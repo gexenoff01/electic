@@ -19,3 +19,6 @@ dependencies {
     // Bundled on-device neural model for general image labeling (works offline).
     implementation 'com.google.mlkit:image-labeling:17.0.9'
 }
+configurations.configureEach {
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+}
